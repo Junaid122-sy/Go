@@ -1,1 +1,207 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Undisputed: Redemption</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#10141b;color:white;
+ font-family:Arial;text-align:center;
+}
+h1{color:#e9b44c;margin:14px 0 4px}
+#game{
+ width:100%;max-width:850px;
+ margin:auto;padding:10px;
+}
+canvas{
+ width:100%;background:#242b36;
+ border:3px solid #e9b44c;border-radius:8px;
+}
+.info{display:flex;justify-content:space-between;gap:10px}
+.health{background:#555;height:18px;flex:1;border-radius:10px;overflow:hidden}
+.fill{height:100%;background:#35d078;width:100%}
+.controls{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:9px;margin-top:12px;
+}
+button{
+ padding:16px 5px;border:0;border-radius:8px;
+ background:#e9b44c;color:#171717;
+ font-weight:bold;font-size:16px;
+ touch-action:none;
+}
+button:active{background:#fff}
+#message{color:#e9b44c;min-height:25px;margin:12px}
+</style>
+</head>
+<body>
+<div id="game">
+<h1>UNDISPUTED: REDEMPTION</h1>
+<p>ROAD TO THE CHAMPIONSHIP</p>
+
+<div class="info">
+ <span>YOU</span><span>RIVAL</span>
+</div>
+<div class="info">
+ <div class="health"><div id="hp1" class="fill"></div></div>
+ <div class="health"><div id="hp2" class="fill"></div></div>
+</div>
+
+<canvas id="ring" width="800" height="420"></canvas>
+<div id="message">ROUND 1 — FIGHT!</div>
+
+<div class="controls">
+ <button id="left">◀ MOVE</button>
+ <button id="block">BLOCK</button>
+ <button id="right">MOVE ▶</button>
+ <button id="jab">JAB</button>
+ <button id="hook">HOOK</button>
+ <button id="upper">UPPERCUT</button>
+</div>
+<button onclick="restart()" style="width:100%;margin-top:10px">RESTART FIGHT</button>
+</div>
+
+<script>
+const canvas=document.getElementById("ring");
+const ctx=canvas.getContext("2d");
+
+let player={x:230,hp:100,attack:0,blocking:false};
+let rival={x:570,hp:100,attack:0};
+let gameOver=false;
+let message="ROUND 1 — FIGHT!";
+
+function drawBoxer(x,color,attack){
+ ctx.save();
+ ctx.translate(x,0);
+ // legs
+ ctx.fillStyle="#202020";
+ ctx.fillRect(-25,300,18,65);
+ ctx.fillRect(8,300,18,65);
+ // body
+ ctx.fillStyle=color;
+ ctx.fillRect(-35,205,70,100);
+ // head
+ ctx.fillStyle="#d69a70";
+ ctx.beginPath();ctx.arc(0,175,29,0,Math.PI*2);ctx.fill();
+ // gloves
+ ctx.fillStyle="#d92e36";
+ ctx.beginPath();ctx.arc(attack?48:38,235,20,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.arc(-38,250,19,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+
+function draw(){
+ ctx.clearRect(0,0,800,420);
+ // arena
+ ctx.fillStyle="#303b49";
+ ctx.fillRect(0,0,800,420);
+ ctx.fillStyle="#c9c9c9";
+ ctx.fillRect(0,365,800,55);
+ ctx.strokeStyle="#e9b44c";
+ ctx.lineWidth=5;
+ [100,145,190].forEach(y=>{
+  ctx.beginPath();ctx.moveTo(20,y);ctx.lineTo(780,y);ctx.stroke();
+ });
+ ctx.fillStyle="#e9b44c";
+ ctx.font="bold 25px Arial";
+ ctx.fillText("REDEMPTION ARENA",255,55);
+
+ drawBoxer(player.x,"#2877d4",player.attack);
+ ctx.save();
+ ctx.scale(-1,1);
+ drawBoxer(-rival.x,"#a83cbd",rival.attack);
+ ctx.restore();
+
+ document.getElementById("hp1").style.width=player.hp+"%";
+ document.getElementById("hp2").style.width=rival.hp+"%";
+ document.getElementById("message").textContent=message;
+}
+
+function punch(power){
+ if(gameOver||player.attack)return;
+ player.attack=1;
+ if(Math.abs(player.x-rival.x)<150){
+  rival.hp=Math.max(0,rival.hp-power);
+  message="CLEAN HIT!";
+ }
+ setTimeout(()=>player.attack=0,250);
+ checkWinner();
+}
+
+function checkWinner(){
+ if(rival.hp<=0){
+  message="YOU WIN! NEXT STOP: CHAMPIONSHIP!";
+  gameOver=true;
+ }
+ if(player.hp<=0){
+  message="YOU LOST! TRAIN AND RETURN!";
+  gameOver=true;
+ }
+}
+
+function move(direction){
+ if(gameOver)return;
+ player.x=Math.max(80,Math.min(720,player.x+direction*15));
+ draw();
+}
+
+function hold(id,callback){
+ const button=document.getElementById(id);
+ button.addEventListener("pointerdown",e=>{
+  e.preventDefault();callback();
+ });
+}
+
+hold("left",()=>move(-1));
+hold("right",()=>move(1));
+hold("jab",()=>punch(8));
+hold("hook",()=>punch(14));
+hold("upper",()=>punch(18));
+hold("block",()=>{
+ if(gameOver)return;
+ player.blocking=true;
+ message="BLOCKING!";
+ setTimeout(()=>player.blocking=false,500);
+});
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")move(-1);
+ if(e.key==="ArrowRight")move(1);
+ if(e.key==="j")punch(8);
+ if(e.key==="k")punch(14);
+ if(e.key==="u")punch(18);
+});
+
+function rivalAI(){
+ if(gameOver)return;
+ if(Math.abs(player.x-rival.x)>100){
+  rival.x-=player.x<rival.x?7:-7;
+ }else if(Math.random()<0.5){
+  rival.attack=1;
+  if(!player.blocking){
+   player.hp=Math.max(0,player.hp-5);
+  }
+  setTimeout(()=>rival.attack=0,300);
+  checkWinner();
+ }
+ draw();
+}
+
+function restart(){
+ player={x:230,hp:100,attack:0,blocking:false};
+ rival={x:570,hp:100,attack:0};
+ gameOver=false;
+ message="ROUND 1 — FIGHT!";
+ draw();
+}
+
+setInterval(rivalAI,1000);
+draw();
+</script>
+</body>
+  </html>
+
+
